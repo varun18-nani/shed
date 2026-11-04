@@ -101,6 +101,11 @@ async function runSecurityTests() {
   console.log("\n=== ALL PRODUCTION SECURITY TESTS PASSED ===");
 }
 
-runSecurityTests()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());
+try {
+  await runSecurityTests();
+} catch (err) {
+  console.error("Security tests failed:", err);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}

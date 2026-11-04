@@ -230,6 +230,11 @@ async function runNotificationTests() {
   console.log("\n=== ALL NOTIFICATION SYSTEM TESTS PASSED ===");
 }
 
-runNotificationTests()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());
+try {
+  await runNotificationTests();
+} catch (err) {
+  console.error("Notification tests failed:", err);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}

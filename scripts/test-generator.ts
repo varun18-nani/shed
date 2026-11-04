@@ -314,4 +314,11 @@ async function runTests() {
   console.log("\n=== ALL TESTS COMPLETE ===");
 }
 
-runTests().catch(console.error).finally(() => prisma.$disconnect());
+try {
+  await runTests();
+} catch (err) {
+  console.error("Generator tests failed:", err);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}

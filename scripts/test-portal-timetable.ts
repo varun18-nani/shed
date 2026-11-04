@@ -255,6 +255,11 @@ async function runPortalTimetableTests() {
   console.log("\n=== ALL FACULTY & STUDENT PORTAL TIMETABLE TESTS PASSED ===");
 }
 
-runPortalTimetableTests()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());
+try {
+  await runPortalTimetableTests();
+} catch (err) {
+  console.error("Portal timetable tests failed:", err);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}

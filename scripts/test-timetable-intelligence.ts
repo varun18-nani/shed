@@ -144,6 +144,11 @@ async function runIntelligenceTests() {
   console.log("\n=== ALL TIMETABLE INTELLIGENCE TESTS PASSED ===");
 }
 
-runIntelligenceTests()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());
+try {
+  await runIntelligenceTests();
+} catch (err) {
+  console.error("Timetable intelligence tests failed:", err);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}

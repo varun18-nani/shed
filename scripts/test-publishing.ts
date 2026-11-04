@@ -173,6 +173,11 @@ async function runPublishingTests() {
   console.log("\n=== ALL PUBLISHING & ARCHIVING TESTS PASSED ===");
 }
 
-runPublishingTests()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());
+try {
+  await runPublishingTests();
+} catch (err) {
+  console.error("Publishing tests failed:", err);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}

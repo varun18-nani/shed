@@ -41,11 +41,12 @@ export async function POST(request: Request) {
     const details = [];
 
     // Fetch existing slots for all target days beforehand
+    const uniqueTargetDays = [...new Set(targetDays)];
     const allTargetSlots = await prisma.timeSlot.findMany({
-      where: { dayOfWeek: { in: targetDays.map(Number) } },
+      where: { dayOfWeek: { in: uniqueTargetDays.map(Number) } },
     });
 
-    for (const day of targetDays) {
+    for (const day of uniqueTargetDays) {
       if (day === sourceDay) continue;
       
       const targetDayNum = Number(day);

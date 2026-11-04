@@ -110,6 +110,11 @@ async function runDashboardTests() {
   console.log("\n=== ALL DASHBOARD TESTS PASSED ===");
 }
 
-runDashboardTests()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());
+try {
+  await runDashboardTests();
+} catch (err) {
+  console.error("Dashboard tests failed:", err);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}
