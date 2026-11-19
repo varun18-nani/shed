@@ -9,6 +9,7 @@ import {
   Trash2,
   GraduationCap,
   X,
+  KeyRound,
 } from "lucide-react";
 
 type Faculty = {
@@ -56,6 +57,17 @@ export default function FacultyPage() {
   const [designation, setDesignation] = useState("");
   const [phone, setPhone] = useState("");
   const [departmentId, setDepartmentId] = useState("");
+
+  // =========================================================
+  // RESET PASSWORD MODAL
+  // =========================================================
+
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetFaculty, setResetFaculty] = useState<Faculty | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetSaving, setResetSaving] = useState(false);
+  const [resetError, setResetError] = useState("");
 
   // =========================================================
   // UI STATE
@@ -416,6 +428,83 @@ if (data.length > 0) {
   }
 
   // =========================================================
+  // OPEN RESET PASSWORD MODAL
+  // =========================================================
+
+  function openResetPasswordModal(member: Faculty) {
+    setResetFaculty(member);
+    setNewPassword("");
+    setConfirmPassword("");
+    setResetError("");
+    setShowResetModal(true);
+  }
+
+  // =========================================================
+  // SUBMIT RESET PASSWORD
+  // =========================================================
+
+  async function handleResetPassword(event: FormEvent) {
+    event.preventDefault();
+
+    if (!resetFaculty) return;
+
+    setResetError("");
+    setError("");
+    setSuccess("");
+
+    if (!newPassword) {
+      setResetError("Please enter a new password.");
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setResetError("Password must contain at least 8 characters.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setResetError("Passwords do not match.");
+      return;
+    }
+
+    try {
+      setResetSaving(true);
+
+      const response = await fetch("/api/faculty/reset-password", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          facultyId: resetFaculty.id,
+          newPassword,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to reset password");
+      }
+
+      setSuccess(
+        `Password for ${resetFaculty.name} has been reset successfully.`
+      );
+      setShowResetModal(false);
+      setResetFaculty(null);
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      console.error("Reset password error:", err);
+      setResetError(
+        err instanceof Error ? err.message : "Failed to reset password"
+      );
+    } finally {
+      setResetSaving(false);
+    }
+  }
+
+  // =========================================================
   // SEARCH
   // =========================================================
 
@@ -622,7 +711,7 @@ if (data.length > 0) {
                       Status
                     </th>
 
-                    <th className="px-6 py-4 text-right">
+                    <th className="px-6 py-4 text-right sticky right-0 bg-slate-900 z-10 shadow-[-12px_0_15px_-3px_rgba(0,0,0,0.5)]">
                       Action
                     </th>
                   </tr>
@@ -633,7 +722,7 @@ if (data.length > 0) {
                     (member) => (
                       <tr
                         key={member.id}
-                        className="border-b border-white/5 hover:bg-white/5 transition"
+                        className="group border-b border-white/5 hover:bg-white/5 transition"
                       >
                         {/* FACULTY */}
 
@@ -710,22 +799,38 @@ if (data.length > 0) {
                           )}
                         </td>
 
-                        {/* DELETE */}
+                        {/* ACTIONS */}
 
-                        <td className="px-6 py-5 text-right">
-                          <button
-                            onClick={() =>
-                              handleDelete(
-                                member.id
-                              )
-                            }
-                            className="text-red-400 hover:text-red-300 hover:bg-red-500/10 p-2 rounded-lg transition"
-                            title="Delete faculty"
-                          >
-                            <Trash2
-                              size={19}
-                            />
-                          </button>
+                        <td className="px-6 py-5 text-right sticky right-0 bg-slate-900 group-hover:bg-slate-800/80 z-10 shadow-[-12px_0_15px_-3px_rgba(0,0,0,0.5)]">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() =>
+                                openResetPasswordModal(
+                                  member
+                                )
+                              }
+                              className="text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10 p-2 rounded-lg transition"
+                              title="Reset faculty password"
+                            >
+                              <KeyRound
+                                size={19}
+                              />
+                            </button>
+
+                            <button
+                              onClick={() =>
+                                handleDelete(
+                                  member.id
+                                )
+                              }
+                              className="text-red-400 hover:text-red-300 hover:bg-red-500/10 p-2 rounded-lg transition"
+                              title="Delete faculty"
+                            >
+                              <Trash2
+                                size={19}
+                              />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     )
@@ -1036,6 +1141,104 @@ if (data.length > 0) {
                   {saving
                     ? "Saving..."
                     : "Save Faculty"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* =====================================================
+          RESET PASSWORD MODAL
+      ===================================================== */}
+
+      {showResetModal && resetFaculty && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6 md:p-8 shadow-2xl">
+            {/* MODAL HEADER */}
+
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                  <KeyRound size={22} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold">Reset Password</h2>
+                  <p className="text-gray-400 text-xs mt-0.5">
+                    {resetFaculty.name} ({resetFaculty.employeeId})
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowResetModal(false);
+                  setResetFaculty(null);
+                }}
+                className="p-2 rounded-lg hover:bg-white/10 transition text-gray-400 hover:text-white"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* ERROR ALERT */}
+            {resetError && (
+              <div className="mb-5 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+                {resetError}
+              </div>
+            )}
+
+            {/* FORM */}
+
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1.5">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  placeholder="Minimum 8 characters"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-800/80 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500 transition text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1.5">
+                  Confirm Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  placeholder="Re-enter new password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-800/80 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500 transition text-sm"
+                />
+              </div>
+
+              {/* ACTIONS */}
+
+              <div className="flex justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowResetModal(false);
+                    setResetFaculty(null);
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 transition text-sm"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={resetSaving}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 font-semibold hover:opacity-90 disabled:opacity-50 transition text-sm flex items-center gap-2"
+                >
+                  {resetSaving ? "Resetting..." : "Update Password"}
                 </button>
               </div>
             </form>
