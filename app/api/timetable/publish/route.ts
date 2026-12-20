@@ -130,8 +130,9 @@ export async function POST(request: Request) {
     const otherEntries = await prisma.timetableEntry.findMany({
       where: {
         academicYear: trimmedAcademicYear,
-        id: { notIn: entryIds }
-      }
+        status: "PUBLISHED",
+        id: { notIn: entryIds },
+      },
     });
 
     for (const entry of entries) {
