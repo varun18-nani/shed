@@ -8,7 +8,18 @@ export async function GET(request: Request) {
 
   try {
     // Perform a lightweight database ping
-    await prisma.$queryRaw`SELECT 1`;
+    const dbInfo = await prisma.$queryRaw<
+      { database: string; schema: string; server: string | null }[]
+    >`SELECT
+  current_database() AS database,
+  current_schema() AS schema,
+  inet_server_addr()::text AS server`;
+
+    logger.info("Database identity check", {
+      route: "/api/health",
+      requestId,
+      ...dbInfo[0],
+    });
     const duration = Date.now() - startTime;
 
     logger.info("Health check passed", {
