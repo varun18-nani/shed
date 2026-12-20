@@ -10,7 +10,7 @@ export interface DispatchTimetablePublishedInput {
 
 export interface RecipientInfo {
   userId: string;
-  role: "FACULTY" | "STUDENT";
+  role: "ADMIN" | "FACULTY" | "STUDENT";
   name: string;
   email: string;
 }
@@ -27,8 +27,8 @@ export interface DispatchResult {
 }
 
 /**
- * Resolves unique recipient users (assigned faculty + enrolled section students)
- * for a published timetable identified by sectionId and academicYear.
+ * Resolves unique recipient users (active admins, assigned faculty,
+ * and enrolled section students) for a published timetable.
  */
 export async function resolveTimetableRecipients(
   sectionId: string,
@@ -42,7 +42,13 @@ export async function resolveTimetableRecipients(
       students: {
         include: {
           user: {
-            select: { id: true, firstName: true, lastName: true, email: true, isActive: true },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              isActive: true,
+            },
           },
         },
       },
@@ -53,7 +59,7 @@ export async function resolveTimetableRecipients(
     throw new Error(`Section with id ${sectionId} not found`);
   }
 
-  // 2. Fetch distinct faculty assigned to timetable entries for this section and academicYear
+  // 2. Fetch faculty assigned to timetable entries for this section and academic year
   const entries = await client.timetableEntry.findMany({
     where: {
       sectionId,
@@ -63,18 +69,51 @@ export async function resolveTimetableRecipients(
       faculty: {
         include: {
           user: {
-            select: { id: true, firstName: true, lastName: true, email: true, isActive: true },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              isActive: true,
+            },
           },
         },
       },
     },
   });
 
+  // Map ensures each user receives only one notification
   const recipientMap = new Map<string, RecipientInfo>();
 
-  // Add assigned faculty recipients
+  // 3. Add active admin recipients
+  const admins = await client.user.findMany({
+    where: {
+      role: "ADMIN",
+      isActive: true,
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+    },
+  });
+
+  for (const admin of admins) {
+    if (!recipientMap.has(admin.id)) {
+      recipientMap.set(admin.id, {
+        userId: admin.id,
+        role: "ADMIN",
+        name: `${admin.firstName} ${admin.lastName}`.trim(),
+        email: admin.email,
+      });
+    }
+  }
+
+  // 4. Add assigned active faculty recipients
   for (const entry of entries) {
     const facUser = entry.faculty?.user;
+
     if (facUser && facUser.isActive && !recipientMap.has(facUser.id)) {
       recipientMap.set(facUser.id, {
         userId: facUser.id,
@@ -85,9 +124,10 @@ export async function resolveTimetableRecipients(
     }
   }
 
-  // Add enrolled student recipients
+  // 5. Add enrolled active student recipients
   for (const student of section.students) {
     const stuUser = student.user;
+
     if (stuUser && stuUser.isActive && !recipientMap.has(stuUser.id)) {
       recipientMap.set(stuUser.id, {
         userId: stuUser.id,
@@ -136,12 +176,17 @@ export async function dispatchTimetablePublishedNotification(
   const title = "Timetable Published";
   const message = `The timetable for Section ${sectionName} (${academicYear}) has been published.`;
 
-  const notificationData = recipients.map((r) => ({
-    userId: r.userId,
+  const notificationData = recipients.map((recipient) => ({
+    userId: recipient.userId,
     title,
     message,
     type: "TIMETABLE_PUBLISHED" as const,
-    link: r.role === "FACULTY" ? "/faculty/timetable" : "/student/timetable",
+    link:
+      recipient.role === "FACULTY"
+        ? "/faculty/timetable"
+        : recipient.role === "STUDENT"
+          ? "/student/timetable"
+          : "/admin/timetable",
     isRead: false,
   }));
 
@@ -149,8 +194,13 @@ export async function dispatchTimetablePublishedNotification(
     data: notificationData,
   });
 
-  const facultyCount = recipients.filter((r) => r.role === "FACULTY").length;
-  const studentCount = recipients.filter((r) => r.role === "STUDENT").length;
+  const facultyCount = recipients.filter(
+    (recipient) => recipient.role === "FACULTY"
+  ).length;
+
+  const studentCount = recipients.filter(
+    (recipient) => recipient.role === "STUDENT"
+  ).length;
 
   return {
     success: true,
